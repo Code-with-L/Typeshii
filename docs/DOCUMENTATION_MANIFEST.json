@@ -1,0 +1,31 @@
+{
+  "project": "TypeShii",
+  "documentation_version": "0.6.0",
+  "date": "2026-12-05",
+  "status": "discovery baseline draft; not formally approved",
+  "document_count": 35,
+  "implementation_started": false,
+  "critical_open_items": [
+    "Run browser and operating-system input validation matrix",
+    "Choose pinned Unicode segmentation baseline and run official conformance tests",
+    "Prototype textarea adapter and IME/paste deduplication",
+    "Calibrate mastery thresholds, module progression rules and minimum evidence samples in pilot",
+    "Define v1 supported languages, scripts and keyboard layouts",
+    "Validate diagnostic length, placement and experienced-typist bypass with users",
+    "Prototype deterministic edit alignment and first-attempt attribution",
+    "Set input latency budgets through prototype benchmarks",
+    "Finalise event retention and privacy schedule",
+    "Complete physical database schema and API contracts",
+    "Validate auth provider, hosting provider and operating cost model",
+    "Create and review representative v1 lesson and passage content with verified provenance and licences",
+    "Calibrate task difficulty metadata and transfer/retention comparability",
+    "Validate curriculum usability with beginner and experienced typists",
+    "Pilot the twelve Foundations lesson blueprints and revise learner-facing copy",
+    "Confirm editorial ownership, approval workflow and content administration approach"
+  ],
+  "recent_additions": [
+    "TS-CONTENT-001: content architecture and editorial system",
+    "Initial V1 content inventory and launch sequencing",
+    "Twelve Foundations lesson blueprints"
+  ]
+}
