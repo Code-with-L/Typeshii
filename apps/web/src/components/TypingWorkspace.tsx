@@ -36,9 +36,14 @@ interface Props {
   prefs: Prefs;
   onComplete: (result: MeasurementResult) => void;
   onExit: () => void;
+  /**
+   * Dashboard quick-test: begin typing immediately once any recoverable
+   * checkpoint question is resolved (never bypasses a restore prompt).
+   */
+  autoStart?: boolean;
 }
 
-export function TypingWorkspace({ task, prefs, onComplete, onExit }: Props) {
+export function TypingWorkspace({ task, prefs, onComplete, onExit, autoStart }: Props) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const finishedRef = useRef(false);
   const phaseRef = useRef<Phase>('ready');
@@ -46,6 +51,7 @@ export function TypingWorkspace({ task, prefs, onComplete, onExit }: Props) {
   const lastCheckpointSaveRef = useRef(0);
   const [phase, setPhaseState] = useState<Phase>('ready');
   const [restoreCheckpointData, setRestoreCheckpointData] = useState<StoredCheckpoint | null>(null);
+  const [checkpointChecked, setCheckpointChecked] = useState(false);
   const setPhase = (p: Phase) => {
     phaseRef.current = p;
     setPhaseState(p);
@@ -107,11 +113,18 @@ export function TypingWorkspace({ task, prefs, onComplete, onExit }: Props) {
 
   useEffect(() => {
     let alive = true;
-    void loadCheckpoint(task.id).then((cp) => {
-      if (alive && cp && cp.snapshot.bufferGraphemes.length > 0 && phaseRef.current === 'ready') {
-        setRestoreCheckpointData(cp);
-      }
-    });
+    void loadCheckpoint(task.id)
+      .then((cp) => {
+        if (alive && cp && cp.snapshot.bufferGraphemes.length > 0 && phaseRef.current === 'ready') {
+          setRestoreCheckpointData(cp);
+        }
+      })
+      .catch(() => {
+        /* storage unavailable: treat as no checkpoint */
+      })
+      .finally(() => {
+        if (alive) setCheckpointChecked(true);
+      });
     return () => {
       alive = false;
     };
@@ -196,6 +209,15 @@ export function TypingWorkspace({ task, prefs, onComplete, onExit }: Props) {
     setSnapshot(session.snapshotLive());
     requestAnimationFrame(() => textareaRef.current?.focus());
   }
+
+  // Dashboard quick-test auto-start: only after the checkpoint question is
+  // resolved with nothing to restore (a restore prompt always wins).
+  useEffect(() => {
+    if (autoStart && checkpointChecked && !restoreCheckpointData && phaseRef.current === 'ready') {
+      start();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStart, checkpointChecked, restoreCheckpointData]);
 
   function pauseManually() {
     session.pause('explicit', performance.now());
