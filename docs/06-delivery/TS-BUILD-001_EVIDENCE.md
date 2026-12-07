@@ -30,8 +30,9 @@ dead-key hardware and screen readers remain **NOT RUN** (matrix §4).
 | `npx playwright install chromium` | Installed matching Chromium 159 headless shell (required; initial run failed on missing browser binary — environment setup, not a product failure) |
 
 CI (`.github/workflows/ci.yml`): typecheck → unit → build → Playwright
-Chromium. First CI run result recorded below after push; until then CI is
-**configured, not yet evidenced**.
+Chromium. **First CI run: PASS** —
+https://github.com/Code-with-L/Typeshii/actions/runs/47779702903
+(commit `760f62b`, ubuntu-latest, Node 22, 2026-12-07).
 
 ## VALIDATION_TEST_MATRIX outcomes
 
@@ -85,7 +86,8 @@ Legend: **PASS-B** = executed in Chromium browser test · **PASS-U** = unit
 - [x] Degraded/non-comparable visibly flagged — paste tests.
 - [x] No network per keystroke — PASS-B (test 6).
 - [x] No raw text in logs/exports by default — PASS-B/U.
-- [x] Unit + browser tests in CI — workflow added; **CI run result: pending first push** (update this file with the run link).
+- [x] Unit + browser tests in CI — workflow added and first run **passed**:
+      https://github.com/Code-with-L/Typeshii/actions/runs/47779702903
 - [x] Tested browsers/devices stated exactly — this file.
 
 **Exit decision: CONDITIONAL PASS.** All blocking *implementation* criteria
