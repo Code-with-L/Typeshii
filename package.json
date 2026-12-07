@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:browser": "playwright test",
+    "benchmark": "playwright test --config playwright.bench.config.ts",
     "typecheck": "tsc -p packages/engine/tsconfig.json --noEmit && tsc -p apps/web/tsconfig.json --noEmit",
     "build": "npm run build --workspace=@typeshii/engine && npm run build --workspace=@typeshii/web",
     "dev": "npm run dev --workspace=@typeshii/web",

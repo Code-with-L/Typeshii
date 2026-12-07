@@ -6,6 +6,8 @@ coverage/
 *.tsbuildinfo
 playwright-report/
 test-results/
+benchmark-results/
+browser-local.log
 .env
 .env.*
 !.env.example

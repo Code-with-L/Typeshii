@@ -189,4 +189,59 @@ describe('diagnostic export redaction (PV-002)', () => {
     });
     expect(JSON.stringify(redacted)).not.toContain(SECRET);
   });
+
+  it('TS-BUILD-002-E: nested poison inside selection and result cannot survive export', () => {
+    const poisonedSelection = {
+      recordKind: 'transaction',
+      seq: 9,
+      timeMs: 99,
+      kind: 'text_insert',
+      inputType: 'insertText',
+      beforeGraphemeCount: 0,
+      afterGraphemeCount: 1,
+      deletedGraphemeCount: 0,
+      insertedGraphemeCount: 1,
+      pasteGraphemeCount: 0,
+      selectionBefore: { start: 0, end: 0, text: SECRET, nested: { data: SECRET } },
+      selectionAfter: { start: 1, end: 1, bufferText: SECRET },
+      composing: false,
+      metadataDegraded: false,
+      applied: true,
+    } as unknown as HarnessTimelineRecord;
+
+    const poisonedResult = {
+      ...fakeResult(),
+      // Foreign fields smuggled into the result slot:
+      typedText: SECRET,
+      errors: { ...fakeResult().errors, data: SECRET },
+      firstAttempt: { ...fakeResult().firstAttempt, value: SECRET },
+    } as unknown as MeasurementResult;
+
+    const exported = buildDiagnosticExport({
+      generatedAtIso: '2026-12-07T00:00:00.000Z',
+      environment: { userAgent: 'ua', language: 'en', viewport: { width: 1, height: 1 } },
+      config: {
+        fixtureId: 'F',
+        taskId: 'F',
+        comparisonMode: 'exact',
+        pastePolicy: 'paste_excluded',
+        editingMode: 'sequential',
+        activeGapCapMs: 5000,
+        measurementPolicyVersion: 'typeshii-measure-v1.0.0',
+        segmentationVersion: 's',
+      },
+      records: [poisonedSelection],
+      result: poisonedResult,
+    });
+
+    const serialized = JSON.stringify(exported);
+    expect(serialized).not.toContain(SECRET);
+    // Legitimate fields survive intact.
+    expect(exported.result?.netWpm).toBe(36);
+    expect(exported.timeline[0]).toMatchObject({
+      selectionBefore: { start: 0, end: 0 },
+      selectionAfter: { start: 1, end: 1 },
+    });
+    expect(exported.timeline[0]).not.toHaveProperty('selectionBefore.text');
+  });
 });

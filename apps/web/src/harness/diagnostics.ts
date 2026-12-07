@@ -84,6 +84,56 @@ export interface RedactedRawEventRecord {
 
 export type RedactedTimelineRecord = RedactedTransactionRecord | RedactedRawEventRecord;
 
+/**
+ * Field-level selection whitelisting (TS-BUILD-002-E): selection objects are
+ * rebuilt, never passed through — a poisoned nested field (e.g. a stray
+ * `text` property) cannot survive into an export.
+ */
+function sanitizeSelection(
+  sel: SelectionSnapshot | undefined,
+): SelectionSnapshot | undefined {
+  if (!sel || typeof sel !== 'object') return undefined;
+  const start = Number.isFinite(sel.start) ? sel.start : -1;
+  const end = Number.isFinite(sel.end) ? sel.end : -1;
+  return {
+    start,
+    end,
+    direction: typeof sel.direction === 'string' ? sel.direction : undefined,
+  };
+}
+
+/**
+ * Defensive deep-strip for the exported result copy: MeasurementResult has
+ * no text-bearing fields by construction, but if a foreign object is cast
+ * into that slot its text keys must still not reach the export.
+ */
+const TEXT_BEARING_KEYS = new Set([
+  'data',
+  'text',
+  'value',
+  'buffertext',
+  'typedtext',
+  'insertedtext',
+  'deletedtext',
+  'rawtext',
+  'pasteText',
+  'key',
+  'code',
+]);
+
+function stripTextKeys(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(stripTextKeys);
+  if (value !== null && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (TEXT_BEARING_KEYS.has(k.toLowerCase())) continue;
+      out[k] = stripTextKeys(v);
+    }
+    return out;
+  }
+  return value;
+}
+
 /** Whitelist-redact one record. Unknown/extra fields never survive. */
 export function redactRecord(record: HarnessTimelineRecord): RedactedTimelineRecord {
   if (record.recordKind === 'transaction') {
@@ -99,8 +149,8 @@ export function redactRecord(record: HarnessTimelineRecord): RedactedTimelineRec
       deletedGraphemeCount: r.deletedGraphemeCount,
       insertedGraphemeCount: r.insertedGraphemeCount,
       pasteGraphemeCount: r.pasteGraphemeCount,
-      selectionBefore: r.selectionBefore,
-      selectionAfter: r.selectionAfter,
+      selectionBefore: sanitizeSelection(r.selectionBefore),
+      selectionAfter: sanitizeSelection(r.selectionAfter),
       composing: r.composing,
       metadataDegraded: r.metadataDegraded,
       applied: r.applied,
@@ -117,8 +167,8 @@ export function redactRecord(record: HarnessTimelineRecord): RedactedTimelineRec
     isComposing: r.isComposing,
     cancelable: r.cancelable,
     dataGraphemeCount: r.dataGraphemeCount,
-    selectionBefore: r.selectionBefore,
-    selectionAfter: r.selectionAfter,
+    selectionBefore: sanitizeSelection(r.selectionBefore),
+    selectionAfter: sanitizeSelection(r.selectionAfter),
     // NOTE: r.code intentionally dropped (reconstructable key positions).
     keyCategory: r.keyCategory,
     pasteBlockedByPolicy: r.pasteBlockedByPolicy,
@@ -153,7 +203,11 @@ export function buildDiagnosticExport(input: DiagnosticExportInput): DiagnosticE
     // MeasurementResult contains metrics/counts/versions only by construction
     // (no typed-text field exists on the type). Pass through a deep copy so
     // later mutation of the live result cannot alter an exported snapshot.
-    result: input.result ? (JSON.parse(JSON.stringify(input.result)) as MeasurementResult) : null,
+    result: input.result
+      ? (stripTextKeys(
+          JSON.parse(JSON.stringify(input.result)),
+        ) as MeasurementResult)
+      : null,
     recordCounts: {
       total: timeline.length,
       transactions: timeline.filter((r) => r.recordKind === 'transaction').length,
