@@ -103,6 +103,17 @@ const practice = (task: Omit<ContentTask, 'kind' | 'pastePolicy' | 'provenance'>
 
 export const PRACTICE_TASKS: ContentTask[] = [
   practice({
+    id: 'EX-QUICK-01',
+    version: 1,
+    title: 'Quick test: focused minds',
+    summary: 'A short general-English passage for the dashboard quick test.',
+    targetText: 'Great ideas come from focused minds, and focused minds type without hesitation.',
+    skillTargets: ['TS-SK-FLU-001', 'TS-SK-ACC-001'],
+    domain: 'general',
+    comparisonMode: 'prose',
+    estimatedSeconds: 15,
+  }),
+  practice({
     id: 'EX-FOUND-003',
     version: 1,
     title: 'First home-row keys',

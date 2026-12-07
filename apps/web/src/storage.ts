@@ -310,6 +310,8 @@ export interface Prefs {
   textSize: 's' | 'm' | 'l';
   liveMetrics: boolean;
   showKeyboard: boolean;
+  /** Guest-local display name for the dashboard greeting (never uploaded). */
+  displayName: string;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -317,6 +319,7 @@ export const DEFAULT_PREFS: Prefs = {
   textSize: 'm',
   liveMetrics: true,
   showKeyboard: true,
+  displayName: '',
 };
 
 export function loadPrefs(): Prefs {

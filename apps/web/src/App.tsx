@@ -155,6 +155,109 @@ const IconKeyboard = () => (
   </SvgIcon>
 );
 
+const IconStar = () => (
+  <SvgIcon>
+    <path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8L12 3z" />
+  </SvgIcon>
+);
+const IconCrown = () => (
+  <SvgIcon>
+    <path d="M3 8l4.5 3L12 5l4.5 6L21 8l-1.6 9H4.6L3 8z" />
+    <path d="M5 20h14" />
+  </SvgIcon>
+);
+const IconTrophy = () => (
+  <SvgIcon>
+    <path d="M7 4h10v5a5 5 0 0 1-10 0V4z" />
+    <path d="M7 6H4.5a2.5 2.5 0 0 0 2.6 3.4M17 6h2.5a2.5 2.5 0 0 1-2.6 3.4" />
+    <path d="M12 14v3M8.5 20h7M12 17v1.5" />
+  </SvgIcon>
+);
+const IconGradCap = () => (
+  <SvgIcon>
+    <path d="M12 4L2.5 8.5 12 13l9.5-4.5L12 4z" />
+    <path d="M6.5 10.8V16c0 1.7 2.5 3 5.5 3s5.5-1.3 5.5-3v-5.2" />
+    <path d="M21.5 8.5V15" />
+  </SvgIcon>
+);
+const IconGear = () => (
+  <SvgIcon>
+    <circle cx="12" cy="12" r="3.2" />
+    <path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1" />
+  </SvgIcon>
+);
+
+/**
+ * Decorative keyboard backdrop for the dashboard hero (drawn SVG, no
+ * external imagery): a diagonal cluster of keycaps fading into the
+ * background, echoing the approved comp's photographic keyboard.
+ */
+function HeroKeyboardArt() {
+  const rows: Array<{ count: number; offset: number; tone: number[] }> = [
+    { count: 9, offset: 30, tone: [0, 1, 0, 2, 0, 1, 0, 2, 1] },
+    { count: 9, offset: 58, tone: [1, 0, 2, 0, 1, 0, 2, 0, 1] },
+    { count: 8, offset: 86, tone: [0, 2, 1, 0, 0, 2, 1, 0] },
+    { count: 7, offset: 120, tone: [1, 0, 1, 2, 0, 1, 0] },
+  ];
+  return (
+    <svg className="hero-keyboard-art" viewBox="0 0 640 360" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="keyFace" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#3a3f46" />
+          <stop offset="100%" stopColor="#17191c" />
+        </linearGradient>
+        <linearGradient id="keyFaceLight" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#565d66" />
+          <stop offset="100%" stopColor="#23262b" />
+        </linearGradient>
+      </defs>
+      <g transform="rotate(-14 320 180)">
+        {rows.map((row, r) =>
+          Array.from({ length: row.count }, (_, c) => {
+            const x = row.offset + c * 68;
+            const y = 36 + r * 74;
+            const light = row.tone[c] === 2;
+            return (
+              <g key={`${r}-${c}`}>
+                <rect x={x + 3} y={y + 6} width="58" height="60" rx="10" fill="#000" opacity="0.55" />
+                <rect
+                  x={x}
+                  y={y}
+                  width="58"
+                  height="60"
+                  rx="10"
+                  fill={light ? 'url(#keyFaceLight)' : 'url(#keyFace)'}
+                  stroke="#000"
+                  strokeOpacity="0.6"
+                />
+                <rect x={x + 6} y={y + 5} width="46" height="16" rx="7" fill="#fff" opacity={light ? 0.14 : 0.07} />
+              </g>
+            );
+          }),
+        )}
+      </g>
+    </svg>
+  );
+}
+
+/** Compact neutral mini-keyboard for the performance panel heatmap slot. */
+function MiniHeatmap() {
+  const rows = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
+  return (
+    <div className="mini-heatmap" aria-hidden="true">
+      {rows.map((row) => (
+        <div className="mini-heatmap-row" key={row}>
+          {[...row].map((ch) => (
+            <span key={ch} className="mini-key">
+              {ch}
+            </span>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function relativeTime(iso: string): string {
   const diffMs = Date.now() - new Date(iso).getTime();
   const mins = Math.floor(diffMs / 60_000);
@@ -186,9 +289,13 @@ export default function App() {
   const [history, setHistory] = useState<StoredSession[]>([]);
   const [lessonProgress, setLessonProgress] = useState<Record<string, LessonProgressRecord>>({});
   const [confirmClear, setConfirmClear] = useState(false);
-  const [quickTaskId, setQuickTaskId] = useState(DIAGNOSTIC_TASKS[0]!.id);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [quickTaskId, setQuickTaskId] = useState('EX-QUICK-01');
   const [quickStarted, setQuickStarted] = useState(false);
   const quickTask = taskById(quickTaskId) ?? DIAGNOSTIC_TASKS[0]!;
+  const quickWords = quickTask.targetText.split(' ');
+  const quickFirstWord = quickWords[0] ?? '';
+  const quickRest = ` ${quickWords.slice(1).join(' ')}`;
 
   useEffect(() => {
     let alive = true;
@@ -276,6 +383,10 @@ export default function App() {
       latest && prev && latest.result.netWpm !== null && prev.result.netWpm !== null
         ? latest.result.netWpm - prev.result.netWpm
         : null;
+    const deltaRaw =
+      latest && prev && latest.result.rawWpm !== null && prev.result.rawWpm !== null
+        ? latest.result.rawWpm - prev.result.rawWpm
+        : null;
     const deltaAcc =
       latest &&
       prev &&
@@ -287,54 +398,133 @@ export default function App() {
       .reverse()
       .slice(-7)
       .filter((s) => s.result.netWpm !== null)
-      .map((s) => ({ label: s.taskTitle, value: s.result.netWpm! }));
+      .map((s) => ({
+        label: s.taskTitle,
+        day: new Date(s.savedAtIso).toLocaleDateString('en-US', { weekday: 'short' }),
+        value: s.result.netWpm!,
+      }));
     const trendCoords = trend.map((point, i) => {
       const values = trend.map((t) => t.value);
       const min = Math.min(...values);
       const max = Math.max(...values);
       const span = max - min || 1;
-      const x = trend.length === 1 ? 130 : 8 + (i * 244) / (trend.length - 1);
+      const x = trend.length === 1 ? 130 : 22 + (i * 218) / (trend.length - 1);
       const y = 58 - ((point.value - min) / span) * 44;
       return { x, y, ...point };
     });
-    const milestones = [
-      { label: 'First session', earned: history.length >= 1 },
+    const firstSession = [...history].reverse()[0];
+    const achievements = [
       {
-        label: 'First diagnostic',
-        earned: history.some((s) => s.taskKind === 'diagnostic'),
+        label: 'First Test',
+        earned: history.length >= 1,
+        sub:
+          history.length >= 1 && firstSession
+            ? new Date(firstSession.savedAtIso).toLocaleDateString('en-US', {
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+              })
+            : 'Locked',
       },
-      { label: '5 sessions', earned: history.length >= 5 },
       {
-        label: 'First lesson',
-        earned: Object.keys(lessonProgress).length >= 1,
+        label: '50 WPM',
+        earned: history.some((s) => (s.result.netWpm ?? 0) >= 50),
+        sub: history.some((s) => (s.result.netWpm ?? 0) >= 50) ? 'Unlocked' : 'Locked',
+      },
+      {
+        label: '95%+ Accuracy',
+        earned: history.some((s) => (s.result.finalAccuracy ?? 0) >= 95),
+        sub: history.some((s) => (s.result.finalAccuracy ?? 0) >= 95) ? 'Unlocked' : 'Locked',
+      },
+      {
+        label: 'Typing Pro',
+        earned:
+          history.length >= 5 && history.some((s) => s.taskKind === 'diagnostic'),
+        sub:
+          history.length >= 5 && history.some((s) => s.taskKind === 'diagnostic')
+            ? 'Unlocked'
+            : 'Locked',
       },
     ];
-    return { todayActiveMs, totalInserted, deltaNet, deltaAcc, trend, trendCoords, milestones };
+    const tier =
+      achievements.filter((a) => a.earned).length >= 4
+        ? 'Gold'
+        : achievements.filter((a) => a.earned).length >= 3
+          ? 'Silver'
+          : achievements.filter((a) => a.earned).length >= 1
+            ? 'Bronze'
+            : 'Getting started';
+    return {
+      todayActiveMs,
+      totalInserted,
+      deltaNet,
+      deltaRaw,
+      deltaAcc,
+      trend,
+      trendCoords,
+      achievements,
+      tier,
+    };
   }, [history, latest, lessonProgress]);
 
-  function navIcon(viewName: string) {
-    switch (viewName) {
-      case 'home':
-        return <IconHome />;
-      case 'diagnostic':
-        return <IconBolt />;
-      case 'practice':
-        return <IconTarget />;
-      case 'history':
-        return <IconChart />;
-      default:
-        return <IconHome />;
-    }
+  function goToLessons() {
+    setView({ name: 'practice' });
+    window.setTimeout(() => {
+      document
+        .getElementById('lessons-heading')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
   }
 
   const navItems: Array<{
-    view: Exclude<View['name'], 'workspace' | 'results' | 'lesson' | 'harness'>;
+    key: string;
     label: string;
+    icon: ReactNode;
+    active: boolean;
+    onClick: () => void;
   }> = [
-    { view: 'home', label: 'Dashboard' },
-    { view: 'diagnostic', label: 'Diagnostic' },
-    { view: 'practice', label: 'Practice' },
-    { view: 'history', label: 'Progress' },
+    {
+      key: 'dashboard',
+      label: 'Dashboard',
+      icon: <IconHome />,
+      active: view.name === 'home',
+      onClick: () => setView({ name: 'home' }),
+    },
+    {
+      key: 'test',
+      label: 'Typing Test',
+      icon: <IconBolt />,
+      active: view.name === 'diagnostic',
+      onClick: () => setView({ name: 'diagnostic' }),
+    },
+    {
+      key: 'analytics',
+      label: 'Analytics',
+      icon: <IconBars />,
+      active: view.name === 'history',
+      onClick: () => setView({ name: 'history' }),
+    },
+    {
+      key: 'keyboard',
+      label: 'Keyboard',
+      icon: <IconKeyboard />,
+      active: false,
+      onClick: () => setView({ name: 'practice' }),
+    },
+    {
+      key: 'practice',
+      label: 'Practice',
+      icon: <IconTarget />,
+      active: view.name === 'practice',
+      onClick: () => setView({ name: 'practice' }),
+    },
+    {
+      key: 'courses',
+      label: 'Courses',
+      icon: <IconGradCap />,
+      active: false,
+      onClick: goToLessons,
+    },
   ];
 
   return (
@@ -359,16 +549,25 @@ export default function App() {
         <nav className="site-nav" aria-label="Main">
           {navItems.map((item) => (
             <button
-              key={item.view}
+              key={item.key}
               type="button"
-              className={view.name === item.view ? 'nav-link is-active' : 'nav-link'}
-              aria-current={view.name === item.view ? 'page' : undefined}
-              onClick={() => setView({ name: item.view } as View)}
+              className={item.active ? 'nav-link is-active' : 'nav-link'}
+              aria-current={item.active ? 'page' : undefined}
+              onClick={item.onClick}
             >
-              {navIcon(item.view)}
+              {item.icon}
               {item.label}
             </button>
           ))}
+          <button
+            type="button"
+            className="nav-link"
+            aria-expanded={settingsOpen}
+            onClick={() => setSettingsOpen((v) => !v)}
+          >
+            <IconGear />
+            Settings
+          </button>
           {import.meta.env.DEV && (
             <button
               type="button"
@@ -383,11 +582,25 @@ export default function App() {
         </nav>
 
         <div className="header-tools">
-          <details className="settings-menu">
+          <details
+            className="settings-menu"
+            open={settingsOpen}
+            onToggle={(e) => setSettingsOpen(e.currentTarget.open)}
+          >
             <summary className="btn btn-ghost btn-small">
               <IconSliders /> Display &amp; feedback
             </summary>
             <div className="settings-panel">
+              <label>
+                Display name (guest profile)
+                <input
+                  type="text"
+                  value={prefs.displayName}
+                  maxLength={24}
+                  placeholder="Your name"
+                  onChange={(e) => updatePrefs({ displayName: e.target.value })}
+                />
+              </label>
               <label>
                 Theme
                 <select
@@ -431,10 +644,18 @@ export default function App() {
 
         <div className="sidebar-foot">
           <div className="free-card">
-            <p className="free-title">
-              <IconBolt /> Free forever
+            <p className="free-crown" aria-hidden="true">
+              <IconCrown />
             </p>
-            <p className="free-sub">No ads. No traps. Just better typing.</p>
+            <p className="free-title">Free Forever</p>
+            <p className="free-sub">No ads. No traps.</p>
+            <button
+              type="button"
+              className="free-pill"
+              onClick={() => setView({ name: 'diagnostic' })}
+            >
+              Just better typing.
+            </button>
           </div>
           <div className="theme-toggle" role="group" aria-label="Theme">
             <button
@@ -456,14 +677,18 @@ export default function App() {
               <IconMoon />
             </button>
           </div>
-          <p className="sidebar-version">TypeShii · local-first guest build</p>
+          <p className="sidebar-version">TypeShii v0.1.0</p>
         </div>
       </aside>
 
       <div className="shell-main">
       <header className="topbar">
         <div className="topbar-welcome">
-          <p className="topbar-hello">{latest ? 'Welcome back' : 'Welcome to TypeShii'}</p>
+          <p className="topbar-hello">
+            {prefs.displayName.trim()
+              ? `Welcome back, ${prefs.displayName.trim()} 👋`
+              : 'Welcome to TypeShii'}
+          </p>
           <p className="topbar-sub">Type smarter. Work faster. Unlock your potential.</p>
         </div>
         <div className="topbar-actions">
@@ -476,7 +701,7 @@ export default function App() {
             <IconDownload /> Export data
           </button>
           <span className="guest-avatar" role="img" aria-label="Guest local profile">
-            G
+            {(prefs.displayName.trim()[0] ?? 'G').toUpperCase()}
           </span>
         </div>
       </header>
@@ -485,16 +710,18 @@ export default function App() {
         {view.name === 'home' && (
           <>
             <section className="dash-hero dash-in">
+              <HeroKeyboardArt />
+              <p className="hero-tagline" aria-hidden="true">
+                TYPE · PRACTICE · IMPROVE
+              </p>
               <h1>
-                Master touch typing.
+                Master Touch Typing.
                 <br />
-                Like a pro.
+                Like a Pro.
               </h1>
               <p className="hero-lede">
-                Improve your speed, accuracy and rhythm with honest analytics,
+                Improve your speed, accuracy and rhythm with real-time analytics,
                 pro-level training and a clean, distraction-free experience.
-                Every number on this page is computed from your sessions on
-                this device — no filler, no fake scores.
               </p>
               <div className="button-row">
                 <button
@@ -521,15 +748,15 @@ export default function App() {
                 </span>
                 <div>
                   <p className="stat-value">
-                    {latest ? `${fmtWpm(latest.result.netWpm)}` : '—'}
+                    {latest ? `${fmtWpm(latest.result.rawWpm)}` : '—'}
                     <small> WPM</small>
                   </p>
                   <p className="stat-label">
-                    Net speed
-                    {dash.deltaNet !== null && (
+                    Current Speed
+                    {dash.deltaRaw !== null && (
                       <span className="stat-delta">
                         {' '}
-                        {dash.deltaNet >= 0 ? '▲' : '▼'} {Math.abs(dash.deltaNet).toFixed(1)} vs prev
+                        {dash.deltaRaw >= 0 ? '▲' : '▼'} {Math.abs(dash.deltaRaw).toFixed(1)}
                       </span>
                     )}
                   </p>
@@ -544,7 +771,7 @@ export default function App() {
                     {latest ? fmtPercent(latest.result.finalAccuracy) : '—'}
                   </p>
                   <p className="stat-label">
-                    Final accuracy
+                    Accuracy
                     {dash.deltaAcc !== null && (
                       <span className="stat-delta">
                         {' '}
@@ -560,7 +787,7 @@ export default function App() {
                 </span>
                 <div>
                   <p className="stat-value">{fmtDuration(dash.todayActiveMs)}</p>
-                  <p className="stat-label">Active typing today</p>
+                  <p className="stat-label">Time Today</p>
                 </div>
               </div>
               <div className="stat-card">
@@ -569,7 +796,7 @@ export default function App() {
                 </span>
                 <div>
                   <p className="stat-value">{fmtInt(dash.totalInserted)}</p>
-                  <p className="stat-label">Characters typed (all sessions)</p>
+                  <p className="stat-label">Total Keystrokes</p>
                 </div>
               </div>
             </section>
@@ -579,10 +806,10 @@ export default function App() {
                 <section className="panel quick-panel dash-in d2" aria-label="Quick typing test">
                   <div className="quick-head">
                     <h2>
-                      <IconBolt /> Quick typing test
+                      <IconBolt /> Quick Typing Test
                     </h2>
                     <label>
-                      Passage
+                      <span className="sr-only">Passage</span>
                       <select
                         aria-label="Quick test passage"
                         value={quickTaskId}
@@ -592,6 +819,7 @@ export default function App() {
                           setQuickStarted(false);
                         }}
                       >
+                        <option value="EX-QUICK-01">General English</option>
                         {DIAGNOSTIC_TASKS.map((t) => (
                           <option key={t.id} value={t.id}>
                             {t.title}
@@ -602,23 +830,31 @@ export default function App() {
                   </div>
                   {!quickStarted ? (
                     <>
-                      <p className="quick-preview">{quickTask.targetText}</p>
-                      <p className="muted">
+                      <p className="quick-passage">
+                        <span className="quick-first">{quickFirstWord}</span>
+                        {quickRest}
+                      </p>
+                      <div className="quick-kbd" aria-hidden="true">
+                        <VirtualKeyboard nextChar={quickTask.targetText[0]} />
+                      </div>
+                      <p className="muted quick-meta">
                         {bundledSegmenter.count(quickTask.targetText)} characters · about{' '}
-                        {quickTask.estimatedSeconds}s · guidance hidden during the test ·
-                        scored by the canonical engine
+                        {quickTask.estimatedSeconds}s · scored by the canonical engine ·
+                        nothing leaves this browser
                       </p>
-                      <button
-                        type="button"
-                        className="btn btn-primary btn-large"
-                        onClick={() => setQuickStarted(true)}
-                      >
-                        Start quick test
-                      </button>
-                      <p className="muted small">
-                        Guest mode: nothing leaves this browser, and there is no network
-                        request per keystroke.
-                      </p>
+                      <div className="quick-foot">
+                        <span className="quick-timer">
+                          <IconClock /> 00:00
+                        </span>
+                        <span className="quick-progress" aria-hidden="true" />
+                        <button
+                          type="button"
+                          className="quick-start-btn"
+                          onClick={() => setQuickStarted(true)}
+                        >
+                          Start
+                        </button>
+                      </div>
                     </>
                   ) : (
                     <TypingWorkspace
@@ -668,30 +904,38 @@ export default function App() {
                     )}
                   </section>
 
-                  <section className="panel dash-in d3" aria-label="Milestones">
+                  <section className="panel dash-in d3" aria-label="Achievements">
                     <div className="panel-head">
                       <h3>
-                        <IconTarget /> Milestones
+                        <IconTrophy /> Achievements
                       </h3>
+                      <button
+                        type="button"
+                        className="linklike"
+                        onClick={() => setView({ name: 'history' })}
+                      >
+                        See all
+                      </button>
                     </div>
-                    <div className="milestone-row">
-                      {dash.milestones.map((m) => (
-                        <div
-                          key={m.label}
-                          className={`milestone${m.earned ? ' is-earned' : ''}`}
-                        >
-                          <span className="milestone-badge" aria-hidden="true">
-                            {m.earned ? <IconCheck /> : <span className="milestone-dot" />}
-                          </span>
-                          <span className="milestone-label">{m.label}</span>
-                          <span className="milestone-state">
-                            {m.earned ? 'Earned' : 'Locked'}
-                          </span>
-                        </div>
-                      ))}
+                    <div className="achievement-row">
+                      {dash.achievements.map((a, i) => {
+                        const icons = [<IconStar key="s" />, <IconBolt key="b" />, <IconTarget key="t" />, <IconCrown key="c" />];
+                        return (
+                          <div
+                            key={a.label}
+                            className={`achievement${a.earned ? ' is-earned' : ''}`}
+                          >
+                            <span className="achievement-badge" aria-hidden="true">
+                              {icons[i]}
+                            </span>
+                            <span className="achievement-label">{a.label}</span>
+                            <span className="achievement-state">{a.sub}</span>
+                          </div>
+                        );
+                      })}
                     </div>
                     <p className="muted small">
-                      Milestones reward real evidence from your sessions — never streaks
+                      Achievements reward real evidence from your sessions — never streaks
                       or time served.
                     </p>
                   </section>
@@ -701,10 +945,11 @@ export default function App() {
               <aside className="dash-rail dash-in d2" aria-label="Performance summary">
                 <section className="panel perf-panel">
                   <h3>
-                    <IconChart /> Your performance
+                    <IconBars /> Your performance
                   </h3>
                   {latest ? (
                     <>
+                      <div className="perf-top">
                       <div className="ring-wrap">
                         <svg className="ring" viewBox="0 0 120 120" aria-hidden="true">
                           <circle cx="60" cy="60" r="52" className="ring-track" />
@@ -730,20 +975,38 @@ export default function App() {
                           <span>accuracy</span>
                         </div>
                       </div>
-                      <dl className="perf-stats">
-                        <div>
-                          <dt>Net speed</dt>
-                          <dd>{fmtWpm(latest.result.netWpm)} WPM</dd>
+                      <div className="perf-rows">
+                        <div className="perf-row">
+                          <span className="perf-row-icon" aria-hidden="true">
+                            <IconBolt />
+                          </span>
+                          <div>
+                            <p className="perf-row-value">{fmtWpm(latest.result.rawWpm)} WPM</p>
+                            <p className="perf-row-sub">Net: {fmtWpm(latest.result.netWpm)} WPM</p>
+                          </div>
                         </div>
-                        <div>
-                          <dt>Net rate</dt>
-                          <dd>{fmtWpm(latest.result.netCpm)} CPM</dd>
+                        <div className="perf-row">
+                          <span className="perf-row-icon" aria-hidden="true">
+                            <IconBolt />
+                          </span>
+                          <div>
+                            <p className="perf-row-value">{fmtWpm(latest.result.rawCpm)} CPM</p>
+                            <p className="perf-row-sub">Raw characters per minute</p>
+                          </div>
                         </div>
-                        <div>
-                          <dt>Sessions</dt>
-                          <dd>{history.length}</dd>
+                        <div className="perf-row">
+                          <span className="perf-row-icon perf-row-icon-gold" aria-hidden="true">
+                            <IconTrophy />
+                          </span>
+                          <div>
+                            <p className="perf-row-value">
+                              {dash.tier === 'Getting started' ? dash.tier : `${dash.tier} Tier`}
+                            </p>
+                            <p className="perf-row-sub">From your unlocked achievements</p>
+                          </div>
                         </div>
-                      </dl>
+                      </div>
+                      </div>
                     </>
                   ) : (
                     <p className="muted">
@@ -751,12 +1014,7 @@ export default function App() {
                       appear here — computed from that session only.
                     </p>
                   )}
-                </section>
-
-                <section className="panel trend-panel">
-                  <h3>
-                    <IconChart /> Speed trend
-                  </h3>
+                <div className="perf-trend">
                   {dash.trendCoords.length >= 2 ? (
                     <>
                       <svg
@@ -765,6 +1023,12 @@ export default function App() {
                         role="img"
                         aria-label={`Net speed trend over your last ${dash.trendCoords.length} sessions`}
                       >
+                        <text x="0" y="12" className="trend-axis">
+                          {Math.round(Math.max(...dash.trendCoords.map((p) => p.value)))}
+                        </text>
+                        <text x="0" y="62" className="trend-axis">
+                          {Math.round(Math.min(...dash.trendCoords.map((p) => p.value)))}
+                        </text>
                         <polyline
                           points={dash.trendCoords.map((p) => `${p.x},${p.y}`).join(' ')}
                           className="trend-line"
@@ -773,6 +1037,11 @@ export default function App() {
                           <circle key={i} cx={p.x} cy={p.y} r="3" className="trend-dot" />
                         ))}
                       </svg>
+                      <div className="trend-days" aria-hidden="true">
+                        {dash.trendCoords.map((p, i) => (
+                          <span key={i}>{p.day}</span>
+                        ))}
+                      </div>
                       <ul className="sr-only">
                         {dash.trendCoords.map((p, i) => (
                           <li key={i}>
@@ -781,7 +1050,7 @@ export default function App() {
                         ))}
                       </ul>
                       <p className="muted small">
-                        Last {dash.trendCoords.length} sessions (motivation, not a ranking).
+                        Net WPM over your last {dash.trendCoords.length} sessions.
                       </p>
                     </>
                   ) : (
@@ -789,53 +1058,62 @@ export default function App() {
                       Complete at least two sessions to see your speed trend here.
                     </p>
                   )}
-                </section>
+                </div>
 
-                <section className="panel next-panel">
-                  <h3>Suggested next step</h3>
-                  {homeRecommendation ? (
-                    <>
-                      <p>
-                        <strong>{homeRecommendation.title}.</strong>{' '}
-                        {homeRecommendation.rationale}
-                      </p>
-                      <button
-                        type="button"
-                        className="btn btn-primary"
-                        onClick={() => openTask(homeRecommendation.task)}
-                      >
-                        Start: {homeRecommendation.task.title}
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <p className="muted">
-                        Take the baseline diagnostic and TypeShii will suggest a starting
-                        point matched to your current evidence.
-                      </p>
-                      <button
-                        type="button"
-                        className="btn btn-primary"
-                        onClick={() => setView({ name: 'diagnostic' })}
-                      >
-                        Start diagnostic
-                      </button>
-                    </>
-                  )}
-                </section>
-
-                <section className="panel heatmap-panel">
-                  <h3>
-                    <IconKeyboard /> Keyboard heatmap
-                  </h3>
-                  <div className="heatmap-soon" aria-hidden="true">
-                    <VirtualKeyboard nextChar={undefined} />
-                  </div>
+                <div className="perf-heatmap">
+                  <h4>
+                    <IconKeyboard /> Keyboard Heatmap
+                  </h4>
+                  <MiniHeatmap />
                   <p className="muted small">
-                    Per-key heatmaps arrive with the skill-evidence model (Phase 5).
-                    Today’s stored results keep session metrics only — no per-key
-                    attempts are retained, so nothing here can be honestly coloured yet.
+                    Per-key colouring arrives with the skill-evidence model (Phase 5) —
+                    today’s results keep session metrics only, so no key can be honestly
+                    coloured yet.
                   </p>
+                </div>
+                </section>
+
+                <section className="panel keep-going-panel">
+                  <div className="keep-going-row">
+                    <div>
+                      <h3>
+                        Keep going
+                        {prefs.displayName.trim() ? `, ${prefs.displayName.trim()}` : ''}!
+                      </h3>
+                      <p className="muted">
+                        {dash.deltaNet !== null && dash.deltaNet > 0
+                          ? "You're getting faster. The next milestone is closer than you think."
+                          : homeRecommendation
+                            ? `${homeRecommendation.title} is your suggested next step.`
+                            : 'Your next milestone is closer than you think.'}
+                      </p>
+                      {homeRecommendation ? (
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-small"
+                          onClick={() => openTask(homeRecommendation.task)}
+                        >
+                          Start: {homeRecommendation.task.title}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-small"
+                          onClick={() => setView({ name: 'diagnostic' })}
+                        >
+                          Start diagnostic
+                        </button>
+                      )}
+                    </div>
+                    <svg className="keep-going-bars" viewBox="0 0 56 44" aria-hidden="true">
+                      <rect x="2" y="30" width="8" height="12" rx="1.5" />
+                      <rect x="14" y="24" width="8" height="18" rx="1.5" />
+                      <rect x="26" y="16" width="8" height="26" rx="1.5" />
+                      <rect x="38" y="8" width="8" height="34" rx="1.5" />
+                      <path d="M4 26 L20 18 L34 12 L52 4" className="keep-going-arrow" />
+                      <path d="M44 3h8v8" className="keep-going-arrow" />
+                    </svg>
+                  </div>
                 </section>
               </aside>
             </div>
