@@ -27,15 +27,15 @@ npm run typecheck  # strict TypeScript, engine + web
 npm run build      # production build of the web app
 ```
 
-## Current status — Phases 0–2 built
+## Current status — Phases 0–4 built
 
 | Phase | State |
 |---|---|
 | 0 · Validation spikes | Done in code: native-`<textarea>` adapter design, pinned Unicode segmentation, golden fixtures TV-001…TV-410 as executable tests. Real-browser/device matrix (Safari, mobile, IME hardware) is still **pending manual evidence** — see below. |
-| 1 · Canonical engine | Done: `packages/engine` — pure deterministic core + textarea browser adapter. 54 tests passing. |
+| 1 · Canonical engine | Done: `packages/engine` — pure deterministic core + textarea browser adapter. 66 tests passing (engine + adapter + content integrity). |
 | 2 · Guest workspace + diagnostic | Done: React/Vite/TS client, Obsidian (dark) default with Chalk (light) toggle, baseline diagnostic flow, practice/Apply tasks, local history. |
-| 3 · Foundations lessons | Started: 12 lesson blueprints listed; playable exercises for lessons 003/005/006/008/009/010/011. Full guided lesson flow is next. |
-| 4 · IndexedDB persistence | Interim: history/preferences in browser `localStorage`. IndexedDB migration planned (documented in the plan). |
+| 3 · Foundations lessons | Done: all 12 lessons playable end-to-end (instruction → guided practice → independent check; knowledge checks for 001/002; results review for 012) with completion recorded separately from proficiency. |
+| 4 · IndexedDB persistence | Done: history, lesson progress and recoverable session checkpoints in IndexedDB (localStorage fallback; Phase-2 history migrated automatically). Restored sessions preserve counts, first-attempt evidence and timing accumulators exactly. |
 | 5–9 | Skill model/recommender, transfer/retention pools, analytics, backend sync, hardening/pilot — planned, see `BUILD_PLAN.md`. |
 
 ## The engine contract (v1)
@@ -82,8 +82,9 @@ BUILD_PLAN.md          # phased master plan with exit gates
   full real-keystroke pass in Chromium (type → correct → results) on a
   Windows desktop. Safari/Firefox/mobile-virtual-keyboard/real IME
   hardware evidence is still to be collected (TS-ENGINE-002 matrix).
-- History currently uses `localStorage` (interim); Phase 4 moves to
-  IndexedDB with checkpoint recovery.
+- Paused/wall duration spanning a page reload is approximate (the two
+  monotonic clock epochs are unrelated); active time is exact. Paused
+  time after a restore counts from the restore moment.
 - Recommendation thresholds in the web client are provisional Phase-2
   rules; the skill-model recommender and pilot calibration are Phase 5/9.
 - All passages are original TypeShii draft text pending editorial pilot.

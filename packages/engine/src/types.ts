@@ -228,3 +228,43 @@ export interface LiveSnapshot {
 export type ApplyOutcome =
   | { applied: true }
   | { applied: false; reason: 'not_active' | 'paused' | 'completed' | 'invalid_range' | 'no_change' };
+
+/**
+ * Serializable mid-session checkpoint (Phase 4 recovery).
+ * Captures the full scoring state — buffer, counts, first-attempt evidence,
+ * timing accumulators — so a restored session continues with identical
+ * metrics instead of re-typing the buffer as new input. Absolute monotonic
+ * times are stored as recorded; `restoreState` re-bases them onto the new
+ * page-load clock by a uniform shift, preserving every duration/interval.
+ */
+export interface TypingSessionSnapshot {
+  snapshotVersion: 1;
+  taskId: string;
+  taskVersion: string | null;
+  targetText: string;
+  comparisonMode: ComparisonMode;
+  pastePolicy: PastePolicy;
+  editingMode: EditingMode;
+  measurementPolicyVersion: string;
+  createdAtMs: number;
+  readyAtMs: number | null;
+  state: 'ready' | 'active' | 'paused' | 'interrupted';
+  bufferGraphemes: string[];
+  insertedKeyboard: number;
+  pasteInserted: number;
+  pasteAttempts: number;
+  editedOutGraphemes: number;
+  replacementCount: number;
+  firstAttemptEntries: Array<[number, string]>;
+  firstAttemptAvailable: boolean;
+  activeDurationMs: number;
+  idleExcludedDurationMs: number;
+  pausedDurationMs: number;
+  pauseCount: number;
+  pauseStartedAtMs: number | null;
+  lastAnchorMs: number | null;
+  lastInsertionMs: number | null;
+  activatedAtMs: number | null;
+  rhythmIntervalsMs: number[];
+  flags: string[];
+}

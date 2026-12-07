@@ -486,6 +486,107 @@ describe('TS-ENGINE-001 §19 — determinism and lifecycle', () => {
   });
 });
 
+describe('checkpoint snapshot/restore (Phase 4 recovery)', () => {
+  const stepsA = [
+    { timeMs: 0, buffer: 't' },
+    { timeMs: 800, buffer: 'tyx' },
+    { timeMs: 1600, buffer: 'ty' },
+    { timeMs: 2400, buffer: 'typ' },
+  ];
+  const stepsB = [
+    { timeMs: 3200, buffer: 'typi' },
+    { timeMs: 4000, buffer: 'typin' },
+    { timeMs: 4800, buffer: 'typing' },
+  ];
+
+  it('restored session finishes with metrics identical to the uninterrupted run', () => {
+    const reference = makeSession({ targetText: 'typing' });
+    typeSteps(reference, [...stepsA, ...stepsB]);
+    const expected = reference.finish(4800);
+
+    const crashed = makeSession({ targetText: 'typing' });
+    typeSteps(crashed, stepsA);
+    crashed.pause('explicit', 2400);
+    crashed.resume(4000); // 1600ms paused; timing re-anchors at next input
+    // Re-type the post-pause buffer state at the shifted clock:
+    // (stepsA already applied at original times; pause/resume recorded)
+    const snapshot = JSON.parse(JSON.stringify(crashed.snapshotState())) as ReturnType<TypingSession['snapshotState']>;
+
+    const restored = makeSession({ targetText: 'typing', createdAtMs: 100_000 });
+    restored.restoreState(snapshot, 100_000);
+    // Continue on the new clock: same 800ms cadence from the pause end.
+    restored.applyBufferDiff({ beforeText: 'typ', afterText: 'typi', timeMs: 104_000 });
+    restored.applyBufferDiff({ beforeText: 'typi', afterText: 'typin', timeMs: 104_800 });
+    restored.applyBufferDiff({ beforeText: 'typin', afterText: 'typing', timeMs: 105_600 });
+    const actual = restored.finish(105_600);
+
+    // Reference without the pause differs only in paused/wall time.
+    expect(actual.insertedGraphemes).toBe(expected.insertedGraphemes);
+    expect(actual.correctFinalGraphemes).toBe(expected.correctFinalGraphemes);
+    expect(actual.firstAttemptAccuracy).toBe(expected.firstAttemptAccuracy);
+    expect(actual.finalAccuracy).toBe(expected.finalAccuracy);
+    expect(actual.completion).toBe(expected.completion);
+    expect(actual.errors.correctedErrors).toBe(1);
+    expect(actual.pausedDurationMs).toBe(1600);
+    expect(actual.activeDurationMs).toBe(4000); // 2400 pre-pause + 1600 after resume
+    expect(actual.wallDurationMs).toBe(5600); // 105600 - 100000
+    expect(actual.flags).toContain('paused_explicit');
+  });
+
+  it('paused checkpoint: pause duration survives restore onto a new clock', () => {
+    const s = makeSession({ targetText: 'typing' });
+    typeSteps(s, [
+      { timeMs: 0, buffer: 't' },
+      { timeMs: 1000, buffer: 'ty' },
+    ]);
+    s.pause('explicit', 1000);
+    const snap = s.snapshotState();
+
+    const restored = makeSession({ targetText: 'typing', createdAtMs: 50_000 });
+    restored.restoreState(snap, 50_000);
+    expect(restored.getState()).toBe('paused');
+    restored.resume(53_000); // shifted pause start = 51_000 → 2_000ms paused
+    restored.applyBufferDiff({ beforeText: 'ty', afterText: 'typ', timeMs: 54_000 });
+    const r = restored.finish(54_000);
+    expect(r.pausedDurationMs).toBe(2000);
+    expect(r.activeDurationMs).toBe(1000); // only the pre-pause interval counts
+    expect(r.wallDurationMs).toBe(4000);
+
+    // Restore instant before the re-based pause start (unrelated epochs):
+    // clamps to the restore moment, never negative afterwards.
+    const restored2 = makeSession({ targetText: 'typing', createdAtMs: 50_000 });
+    restored2.restoreState(snap, 50_000, 50_500);
+    restored2.resume(53_000);
+    restored2.applyBufferDiff({ beforeText: 'ty', afterText: 'typ', timeMs: 54_000 });
+    expect(restored2.finish(54_000).pausedDurationMs).toBe(2500);
+  });
+
+  it('snapshot is JSON-serializable and deep-copied', () => {
+    const s = makeSession({ targetText: 'typing' });
+    typeSteps(s, stepsA.slice(0, 2));
+    const snap = s.snapshotState();
+    snap.bufferGraphemes.push('ZZZ');
+    snap.firstAttemptEntries.push([99, 'q']);
+    expect(s.getBufferText()).toBe('tyx');
+    expect(s.snapshotLive().firstAttempt.attemptedPositions).toBe(3);
+  });
+
+  it('restore rejects a checkpoint for a different task', () => {
+    const s = makeSession({ targetText: 'typing' });
+    typeSteps(s, stepsA.slice(0, 1));
+    const snap = s.snapshotState();
+    const other = makeSession({ targetText: 'other!', createdAtMs: 5000 });
+    expect(() => other.restoreState(snap, 5000)).toThrow(/does not match/);
+  });
+
+  it('completed sessions cannot be snapshotted', () => {
+    const s = makeSession();
+    typeSteps(s, [{ timeMs: 0, buffer: 'cat' }]);
+    s.finish(0);
+    expect(() => s.snapshotState()).toThrow(/cannot snapshot/);
+  });
+});
+
 describe('alignment (TS-ENGINE-001 §15.1)', () => {
   it('omission: target "cat", final "ct" → correct 2, accuracy 100, completion 66.6', () => {
     const s = makeSession();

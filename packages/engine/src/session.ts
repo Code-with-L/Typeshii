@@ -38,6 +38,7 @@ import {
   type PauseReason,
   type SessionState,
   type TimingSummary,
+  type TypingSessionSnapshot,
   type TypingTaskConfig,
 } from './types.js';
 
@@ -117,8 +118,8 @@ export class TypingSession {
   private firstAttemptByIndex = new Map<number, string>();
   private firstAttemptAvailableFlag: boolean;
 
-  // Timing
-  private readonly createdAtMs: number;
+  // Timing (createdAtMs is re-based by restoreState onto a new page clock)
+  private createdAtMs: number;
   private readyAtMs: number | null = null;
   private activeMs = 0;
   private idleExcludedMs = 0;
@@ -556,6 +557,112 @@ export class TypingSession {
       flags,
     };
     return this.result;
+  }
+
+  /**
+   * Capture a serializable checkpoint of the full scoring state.
+   * Throws for completed/abandoned sessions (nothing left to recover).
+   */
+  snapshotState(): TypingSessionSnapshot {
+    if (this.state === 'completed' || this.state === 'abandoned') {
+      throw new Error(`cannot snapshot a ${this.state} session`);
+    }
+    return {
+      snapshotVersion: 1,
+      taskId: this.config.taskId,
+      taskVersion: this.config.taskVersion ?? null,
+      targetText: this.config.targetText,
+      comparisonMode: this.config.comparisonMode,
+      pastePolicy: this.config.pastePolicy,
+      editingMode: this.config.editingMode,
+      measurementPolicyVersion: this.config.measurementPolicyVersion!,
+      createdAtMs: this.createdAtMs,
+      readyAtMs: this.readyAtMs,
+      state: this.state as TypingSessionSnapshot['state'],
+      bufferGraphemes: [...this.buffer],
+      insertedKeyboard: this.insertedKeyboard,
+      pasteInserted: this.pasteInserted,
+      pasteAttempts: this.pasteAttempts,
+      editedOutGraphemes: this.editedOutGraphemes,
+      replacementCount: this.replacementCount,
+      firstAttemptEntries: [...this.firstAttemptByIndex.entries()],
+      firstAttemptAvailable: this.firstAttemptAvailableFlag,
+      activeDurationMs: this.activeMs,
+      idleExcludedDurationMs: this.idleExcludedMs,
+      pausedDurationMs: this.pausedMs,
+      pauseCount: this.pauseCount,
+      pauseStartedAtMs: this.pauseStartedAtMs,
+      lastAnchorMs: this.lastAnchorMs,
+      lastInsertionMs: this.lastInsertionMs,
+      activatedAtMs: this.activatedAtMs,
+      rhythmIntervalsMs: [...this.rhythmIntervals],
+      flags: this.getFlags(),
+    };
+  }
+
+  /**
+   * Restore a checkpoint into this (fresh) session, re-basing every
+   * absolute monotonic time by the uniform shift
+   * `newCreatedAtMs - snapshot.createdAtMs`. Durations, intervals and
+   * counts are preserved exactly; only the clock epoch changes (a new
+   * page load has a new `performance.now()` origin). The restored
+   * session keeps this session's sessionId.
+   */
+  restoreState(
+    snapshot: TypingSessionSnapshot,
+    newCreatedAtMs: number,
+    restoreNowMs: number = Number.POSITIVE_INFINITY,
+  ): void {
+    if (snapshot.snapshotVersion !== 1) {
+      throw new Error(`unsupported snapshot version: ${String(snapshot.snapshotVersion)}`);
+    }
+    if (
+      snapshot.taskId !== this.config.taskId ||
+      snapshot.taskVersion !== (this.config.taskVersion ?? null) ||
+      snapshot.targetText !== this.config.targetText ||
+      snapshot.comparisonMode !== this.config.comparisonMode ||
+      snapshot.pastePolicy !== this.config.pastePolicy ||
+      snapshot.editingMode !== this.config.editingMode ||
+      snapshot.measurementPolicyVersion !== this.config.measurementPolicyVersion
+    ) {
+      throw new Error('checkpoint does not match this session\u2019s task/configuration');
+    }
+    if (this.state === 'completed' || this.state === 'abandoned') {
+      throw new Error(`cannot restore into a ${this.state} session`);
+    }
+    const delta = newCreatedAtMs - snapshot.createdAtMs;
+    const shift = (v: number | null): number | null => (v === null ? null : v + delta);
+
+    this.createdAtMs = newCreatedAtMs;
+    this.readyAtMs = shift(snapshot.readyAtMs);
+    this.state = snapshot.state;
+    this.buffer = [...snapshot.bufferGraphemes];
+    this.insertedKeyboard = snapshot.insertedKeyboard;
+    this.pasteInserted = snapshot.pasteInserted;
+    this.pasteAttempts = snapshot.pasteAttempts;
+    this.editedOutGraphemes = snapshot.editedOutGraphemes;
+    this.replacementCount = snapshot.replacementCount;
+    this.firstAttemptByIndex = new Map(snapshot.firstAttemptEntries);
+    this.firstAttemptAvailableFlag = snapshot.firstAttemptAvailable;
+    this.activeMs = snapshot.activeDurationMs;
+    this.idleExcludedMs = snapshot.idleExcludedDurationMs;
+    this.pausedMs = snapshot.pausedDurationMs;
+    this.pauseCount = snapshot.pauseCount;
+    // A pause that began before the checkpoint may re-base to a moment
+    // after the restore instant on the new clock (the two monotonic
+    // epochs are unrelated). Clamp to the restore moment: cross-reload
+    // paused time then counts from restore, never negative, and active
+    // time (the authoritative duration) is unaffected either way.
+    this.pauseStartedAtMs =
+      snapshot.pauseStartedAtMs === null
+        ? null
+        : Math.min(shift(snapshot.pauseStartedAtMs)!, restoreNowMs);
+    this.lastAnchorMs = shift(snapshot.lastAnchorMs);
+    this.lastInsertionMs = shift(snapshot.lastInsertionMs);
+    this.activatedAtMs = shift(snapshot.activatedAtMs);
+    this.rhythmIntervals = [...snapshot.rhythmIntervalsMs];
+    this.flags = new Set(snapshot.flags);
+    this.result = null;
   }
 
   abandon(timeMs: number): void {

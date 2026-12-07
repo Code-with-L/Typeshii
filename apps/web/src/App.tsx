@@ -1,8 +1,9 @@
 /**
- * TypeShii web client — Phase 2 guest experience.
+ * TypeShii web client — guest experience (Phases 2–4).
  *
- * Guest-first and local-first: no account, no network calls for typing,
- * history in browser storage on this device (IndexedDB migration is Phase 4).
+ * Guest-first and local-first: no account, no network calls for typing.
+ * History, lesson progress and session checkpoints live in IndexedDB on
+ * this device (localStorage fallback; Phase-2 history is migrated).
  * The five product environments (Discover · Learn · Improve · Apply · Verify)
  * organise content; navigation stays simple.
  */
@@ -15,18 +16,24 @@ import {
   PRACTICE_TASKS,
   taskById,
   type ContentTask,
+  type FoundationLesson,
 } from './content';
 import { fmtDuration, fmtPercent, fmtWpm } from './format';
 import { recommendNext } from './recommend';
 import {
+  addHistoryEntry,
   clearHistory,
+  deleteCheckpoint,
   loadHistory,
+  loadLessonProgress,
   loadPrefs,
-  saveHistory,
+  saveLessonProgress,
   savePrefs,
+  type LessonProgressRecord,
   type Prefs,
   type StoredSession,
 } from './storage';
+import { LessonRunner } from './components/LessonRunner';
 import { Results } from './components/Results';
 import { TypingWorkspace } from './components/TypingWorkspace';
 
@@ -36,13 +43,28 @@ type View =
   | { name: 'practice' }
   | { name: 'history' }
   | { name: 'workspace'; task: ContentTask; attempt: number }
+  | { name: 'lesson'; lesson: FoundationLesson }
   | { name: 'results'; task: ContentTask; result: MeasurementResult };
 
 export default function App() {
   const [prefs, setPrefs] = useState<Prefs>(() => loadPrefs());
   const [view, setView] = useState<View>({ name: 'home' });
-  const [history, setHistory] = useState<StoredSession[]>(() => loadHistory());
+  const [history, setHistory] = useState<StoredSession[]>([]);
+  const [lessonProgress, setLessonProgress] = useState<Record<string, LessonProgressRecord>>({});
   const [confirmClear, setConfirmClear] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    void loadHistory().then((entries) => {
+      if (alive) setHistory(entries);
+    });
+    void loadLessonProgress().then((progress) => {
+      if (alive) setLessonProgress(progress);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     document.documentElement.dataset.theme = prefs.theme;
@@ -62,25 +84,39 @@ export default function App() {
 
   function handleComplete(task: ContentTask, result: MeasurementResult) {
     const stored: StoredSession = {
+      id: result.sessionId,
       savedAtIso: new Date().toISOString(),
       result,
       taskTitle: task.title,
       taskKind: task.kind,
     };
-    setHistory((prev) => {
-      const next = [stored, ...prev].slice(0, 200);
-      saveHistory(next);
-      return next;
-    });
+    setHistory((prev) => [stored, ...prev.filter((s) => s.id !== stored.id)].slice(0, 200));
+    void addHistoryEntry(stored);
+    void deleteCheckpoint(task.id);
     setView({ name: 'results', task, result });
     window.scrollTo({ top: 0 });
+  }
+
+  function openLesson(lesson: FoundationLesson) {
+    setView({ name: 'lesson', lesson });
+    window.scrollTo({ top: 0 });
+  }
+
+  function handleMarkLessonComplete(lessonId: string, evidence: string) {
+    const record: LessonProgressRecord = {
+      id: lessonId,
+      completedAtIso: new Date().toISOString(),
+      evidence,
+    };
+    setLessonProgress((prev) => ({ ...prev, [lessonId]: record }));
+    void saveLessonProgress(record);
   }
 
   function updatePrefs(patch: Partial<Prefs>) {
     setPrefs((prev) => ({ ...prev, ...patch }));
   }
 
-  const navItems: Array<{ view: Exclude<View['name'], 'workspace' | 'results'>; label: string }> = [
+  const navItems: Array<{ view: Exclude<View['name'], 'workspace' | 'results' | 'lesson'>; label: string }> = [
     { view: 'home', label: 'Home' },
     { view: 'diagnostic', label: 'Diagnostic' },
     { view: 'practice', label: 'Practice' },
@@ -307,38 +343,56 @@ export default function App() {
                 transfer in realistic text. Each task shows its target skills.
                 Paste never counts toward keyboard speed.
               </p>
-              <TaskGrid tasks={PRACTICE_TASKS} onOpen={openTask} />
+              <TaskGrid
+                tasks={PRACTICE_TASKS.filter((t) => !t.id.endsWith('B'))}
+                onOpen={openTask}
+              />
             </section>
 
             <section aria-labelledby="lessons-heading">
-              <h2 id="lessons-heading">Foundations lessons (12)</h2>
+              <h2 id="lessons-heading">
+                Foundations lessons (12) ·{' '}
+                {Object.keys(lessonProgress).length} completed
+              </h2>
               <p className="muted">
-                The guided lesson sequence. Full lesson flow (instruction →
-                guided → independent practice → check) is the next build
-                stage; lessons with a playable exercise are marked.
+                The guided lesson sequence: instruction → guided practice →
+                independent check. Open a lesson any time — experienced
+                typists can also jump straight to its practice exercise.
+                Lesson completion is recorded separately from skill
+                proficiency.
               </p>
               <ol className="lesson-list">
                 {FOUNDATION_LESSONS.map((lesson) => {
-                  const exercise = lesson.exerciseId ? taskById(lesson.exerciseId) : undefined;
+                  const exerciseId = lesson.guidedExerciseId ?? lesson.checkExerciseId;
+                  const exercise = exerciseId ? taskById(exerciseId) : undefined;
+                  const done = lessonProgress[lesson.id] !== undefined;
                   return (
                     <li key={lesson.id} className="lesson-row">
                       <div>
                         <strong>
-                          {lesson.id} — {lesson.title}
+                          {lesson.id} — {lesson.title}{' '}
+                          {done && <span className="status-chip">Completed ✓</span>}
                         </strong>
                         <p className="muted">{lesson.objective}</p>
                       </div>
-                      {exercise ? (
+                      <div className="lesson-actions">
                         <button
                           type="button"
-                          className="btn btn-ghost btn-small"
-                          onClick={() => openTask(exercise)}
+                          className="btn btn-primary btn-small"
+                          onClick={() => openLesson(lesson)}
                         >
-                          Practise
+                          {done ? 'Reopen lesson' : 'Open lesson'}
                         </button>
-                      ) : (
-                        <span className="muted small">Guided lesson soon</span>
-                      )}
+                        {exercise && (
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-small"
+                            onClick={() => openTask(exercise)}
+                          >
+                            Practise
+                          </button>
+                        )}
+                      </div>
                     </li>
                   );
                 })}
@@ -391,7 +445,7 @@ export default function App() {
                       type="button"
                       className="btn btn-danger"
                       onClick={() => {
-                        clearHistory();
+                        void clearHistory();
                         setHistory([]);
                         setConfirmClear(false);
                       }}
@@ -424,7 +478,7 @@ export default function App() {
                     </thead>
                     <tbody>
                       {history.map((s, i) => (
-                        <tr key={`${s.savedAtIso}-${i}`}>
+                        <tr key={`${s.id}-${i}`}>
                           <th scope="row">
                             {s.taskTitle}
                             <span className="muted small block">
@@ -452,6 +506,20 @@ export default function App() {
               </>
             )}
           </section>
+        )}
+
+        {view.name === 'lesson' && (
+          <LessonRunner
+            key={view.lesson.id}
+            lesson={view.lesson}
+            prefs={prefs}
+            progress={lessonProgress}
+            latestResult={latest?.result ?? null}
+            onExitToPractice={() => setView({ name: 'practice' })}
+            onOpenLesson={openLesson}
+            onOpenTask={openTask}
+            onMarkComplete={handleMarkLessonComplete}
+          />
         )}
 
         {view.name === 'workspace' && (

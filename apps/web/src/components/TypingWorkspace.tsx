@@ -20,7 +20,13 @@ import {
 } from '@typeshii/engine';
 import type { ContentTask } from '../content';
 import { fmtDuration, fmtPercent, fmtWpm } from '../format';
-import type { Prefs } from '../storage';
+import {
+  deleteCheckpoint,
+  loadCheckpoint,
+  saveCheckpoint,
+  type Prefs,
+  type StoredCheckpoint,
+} from '../storage';
 import { VirtualKeyboard } from './VirtualKeyboard';
 
 type Phase = 'ready' | 'typing' | 'paused';
@@ -35,7 +41,15 @@ interface Props {
 export function TypingWorkspace({ task, prefs, onComplete, onExit }: Props) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const finishedRef = useRef(false);
-  const [phase, setPhase] = useState<Phase>('ready');
+  const phaseRef = useRef<Phase>('ready');
+  const adapterHandleRef = useRef<{ syncValue(v: string): void } | null>(null);
+  const lastCheckpointSaveRef = useRef(0);
+  const [phase, setPhaseState] = useState<Phase>('ready');
+  const [restoreCheckpointData, setRestoreCheckpointData] = useState<StoredCheckpoint | null>(null);
+  const setPhase = (p: Phase) => {
+    phaseRef.current = p;
+    setPhaseState(p);
+  };
   const [confirmExit, setConfirmExit] = useState(false);
 
   const [session] = useState(
@@ -66,6 +80,76 @@ export function TypingWorkspace({ task, prefs, onComplete, onExit }: Props) {
     [task],
   );
 
+  // --- Checkpoint recovery (Phase 4) -------------------------------------
+  // Save engine snapshots (throttled) so an interrupted attempt can be
+  // restored with counts/timing intact. See TypingSession.restoreState.
+  function saveCheckpointNow() {
+    if (session.getBufferGraphemes().length === 0) return;
+    try {
+      const snapshot = session.snapshotState();
+      void saveCheckpoint({
+        id: task.id,
+        taskId: task.id,
+        savedAtIso: new Date().toISOString(),
+        snapshot,
+      });
+    } catch {
+      /* completed/abandoned sessions have nothing to checkpoint */
+    }
+  }
+
+  function maybeSaveCheckpoint() {
+    const nowMs = Date.now();
+    if (nowMs - lastCheckpointSaveRef.current < 750) return;
+    lastCheckpointSaveRef.current = nowMs;
+    saveCheckpointNow();
+  }
+
+  useEffect(() => {
+    let alive = true;
+    void loadCheckpoint(task.id).then((cp) => {
+      if (alive && cp && cp.snapshot.bufferGraphemes.length > 0 && phaseRef.current === 'ready') {
+        setRestoreCheckpointData(cp);
+      }
+    });
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [task.id]);
+
+  function restoreFromCheckpoint() {
+    const textarea = textareaRef.current;
+    if (!restoreCheckpointData || !textarea) return;
+    try {
+      // Re-base onto THIS session's creation time on the new page clock
+      // (not "now"): uniform shift then preserves every interval,
+      // including time spent paused before the checkpoint was saved.
+      session.restoreState(
+        restoreCheckpointData.snapshot,
+        session.config.createdAtMs ?? performance.now(),
+        performance.now(),
+      );
+    } catch {
+      void deleteCheckpoint(task.id);
+      setRestoreCheckpointData(null);
+      return;
+    }
+    const text = session.getBufferText();
+    textarea.value = text;
+    adapterHandleRef.current?.syncValue(text);
+    setSnapshot(session.snapshotLive());
+    const resumedState = session.getState();
+    setPhase(resumedState === 'paused' || resumedState === 'interrupted' ? 'paused' : 'typing');
+    setRestoreCheckpointData(null);
+    requestAnimationFrame(() => textareaRef.current?.focus());
+  }
+
+  function discardCheckpoint() {
+    void deleteCheckpoint(task.id);
+    setRestoreCheckpointData(null);
+  }
+
   useEffect(() => {
     const textarea = textareaRef.current;
     if (!textarea) return;
@@ -77,17 +161,25 @@ export function TypingWorkspace({ task, prefs, onComplete, onExit }: Props) {
         setSnapshot(snap);
         if (!finishedRef.current && snap.bufferGraphemes.length >= snap.targetGraphemes.length) {
           finishedRef.current = true;
+          void deleteCheckpoint(task.id);
           onCompleteRef.current(session.finish(performance.now()));
+        } else if (!finishedRef.current) {
+          maybeSaveCheckpoint();
         }
       },
       onAutoPause: () => {
         if (!finishedRef.current) {
           setSnapshot(session.snapshotLive());
           setPhase('paused');
+          saveCheckpointNow();
         }
       },
     });
-    return () => handle.detach();
+    adapterHandleRef.current = handle;
+    return () => {
+      handle.detach();
+      adapterHandleRef.current = null;
+    };
   }, [session]);
 
   // Keep the active-time display honest (it only grows at committed input,
@@ -109,6 +201,7 @@ export function TypingWorkspace({ task, prefs, onComplete, onExit }: Props) {
     session.pause('explicit', performance.now());
     setSnapshot(session.snapshotLive());
     setPhase('paused');
+    saveCheckpointNow();
   }
 
   function resume() {
@@ -128,6 +221,7 @@ export function TypingWorkspace({ task, prefs, onComplete, onExit }: Props) {
   function finishEarly() {
     if (finishedRef.current) return;
     finishedRef.current = true;
+    void deleteCheckpoint(task.id);
     onCompleteRef.current(session.finish(performance.now()));
   }
 
@@ -166,6 +260,7 @@ export function TypingWorkspace({ task, prefs, onComplete, onExit }: Props) {
               className="btn btn-danger"
               onClick={() => {
                 session.abandon(performance.now());
+                void deleteCheckpoint(task.id);
                 onExit();
               }}
             >
@@ -188,6 +283,25 @@ export function TypingWorkspace({ task, prefs, onComplete, onExit }: Props) {
         {task.skillTargets.join(', ')} · {task.domain}
         {task.kind === 'diagnostic' && ' · guidance hidden during assessment'}
       </p>
+
+      {phase === 'ready' && restoreCheckpointData && (
+        <div className="checkpoint-banner" role="status">
+          <p>
+            <strong>Recovered attempt found</strong> for this task (saved{' '}
+            {new Date(restoreCheckpointData.savedAtIso).toLocaleString()} on this
+            device). Restoring keeps your typed text, counts and timing intact —
+            or discard it and start fresh.
+          </p>
+          <div className="button-row">
+            <button type="button" className="btn btn-primary" onClick={restoreFromCheckpoint}>
+              Restore attempt
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={discardCheckpoint}>
+              Discard &amp; start fresh
+            </button>
+          </div>
+        </div>
+      )}
 
       {prefs.liveMetrics && (
         <dl className="metric-strip" aria-label="Live metrics (estimates until you finish)">
