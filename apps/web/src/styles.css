@@ -1001,3 +1001,71 @@ p {
     max-width: calc(100% - 1.2rem);
   }
 }
+
+/* ---------- TS-BUILD-001 validation harness (dev tool) ---------- */
+
+.harness {
+  display: grid;
+  gap: 1.1rem;
+}
+.harness-controls {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.harness-controls label {
+  display: grid;
+  gap: 0.3rem;
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+.harness-controls select {
+  font: inherit;
+  padding: 0.45rem 0.55rem;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+.harness-target {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  font-size: 1.15rem;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  padding: 0.9rem 1rem;
+}
+.harness-textarea-label {
+  display: block;
+  font-weight: 650;
+  font-size: 0.92rem;
+  margin-bottom: 0.35rem;
+}
+.harness-textarea {
+  width: 100%;
+  font: inherit;
+  font-size: 1.15rem;
+  line-height: 1.6;
+  padding: 0.85rem 1rem;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  resize: vertical;
+}
+.harness-status {
+  font-variant-numeric: tabular-nums;
+  margin: 0;
+}
+.harness-timeline {
+  margin: 0;
+  padding-left: 1.4rem;
+  display: grid;
+  gap: 0.2rem;
+  max-height: 420px;
+  overflow-y: auto;
+  font-size: 0.85rem;
+}
+.harness-timeline code {
+  overflow-wrap: anywhere;
+}

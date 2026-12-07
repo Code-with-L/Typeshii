@@ -119,6 +119,14 @@ export interface TypingTaskConfig {
   minAttemptedPositions?: number;
   /** Minimum rhythm intervals before variability is reported. Default 10. */
   minRhythmSamples?: number;
+  /**
+   * Active-time gap cap in ms (spec default 5,000 — `ACTIVE_GAP_CAP_MS`).
+   * Configurable **for controlled validation tests only** (TS-BUILD-001
+   * Slice E); any non-default value is recorded on the result. Changing it
+   * without a new measurement policy version would silently alter scoring
+   * semantics, so product tasks must leave the default.
+   */
+  activeGapCapMs?: number;
 }
 
 export type ResultValidity =
@@ -184,6 +192,8 @@ export interface MeasurementResult {
   activeDurationMs: number;
   pausedDurationMs: number;
   idleExcludedDurationMs: number;
+  /** Gap cap actually applied (5,000 unless a validation override was used). */
+  activeGapCapMs: number;
   // Counts (grapheme clusters)
   targetGraphemes: number;
   /** Keyboard-entry committed insertions `I` (excludes paste). */
@@ -246,6 +256,8 @@ export interface TypingSessionSnapshot {
   pastePolicy: PastePolicy;
   editingMode: EditingMode;
   measurementPolicyVersion: string;
+  /** Gap cap in force (optional for pre-TS-BUILD-001 checkpoints = default). */
+  activeGapCapMs?: number;
   createdAtMs: number;
   readyAtMs: number | null;
   state: 'ready' | 'active' | 'paused' | 'interrupted';

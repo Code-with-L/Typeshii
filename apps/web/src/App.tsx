@@ -7,7 +7,7 @@
  * The five product environments (Discover · Learn · Improve · Apply · Verify)
  * organise content; navigation stays simple.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import type { MeasurementResult } from '@typeshii/engine';
 import {
   ALL_TASKS,
@@ -37,6 +37,14 @@ import { LessonRunner } from './components/LessonRunner';
 import { Results } from './components/Results';
 import { TypingWorkspace } from './components/TypingWorkspace';
 
+// TS-BUILD-001 validation harness: dev-only, lazy so learner builds stay lean.
+// Reached via the header link (dev) or directly at #harness in dev.
+const HarnessLazy = import.meta.env.DEV
+  ? lazy(() =>
+      import('./harness/ValidationHarness').then((m) => ({ default: m.ValidationHarness })),
+    )
+  : null;
+
 type View =
   | { name: 'home' }
   | { name: 'diagnostic' }
@@ -44,11 +52,16 @@ type View =
   | { name: 'history' }
   | { name: 'workspace'; task: ContentTask; attempt: number }
   | { name: 'lesson'; lesson: FoundationLesson }
-  | { name: 'results'; task: ContentTask; result: MeasurementResult };
+  | { name: 'results'; task: ContentTask; result: MeasurementResult }
+  | { name: 'harness' };
 
 export default function App() {
   const [prefs, setPrefs] = useState<Prefs>(() => loadPrefs());
-  const [view, setView] = useState<View>({ name: 'home' });
+  const [view, setView] = useState<View>(() =>
+    import.meta.env.DEV && window.location.hash === '#harness'
+      ? { name: 'harness' }
+      : { name: 'home' },
+  );
   const [history, setHistory] = useState<StoredSession[]>([]);
   const [lessonProgress, setLessonProgress] = useState<Record<string, LessonProgressRecord>>({});
   const [confirmClear, setConfirmClear] = useState(false);
@@ -116,7 +129,10 @@ export default function App() {
     setPrefs((prev) => ({ ...prev, ...patch }));
   }
 
-  const navItems: Array<{ view: Exclude<View['name'], 'workspace' | 'results' | 'lesson'>; label: string }> = [
+  const navItems: Array<{
+    view: Exclude<View['name'], 'workspace' | 'results' | 'lesson' | 'harness'>;
+    label: string;
+  }> = [
     { view: 'home', label: 'Home' },
     { view: 'diagnostic', label: 'Diagnostic' },
     { view: 'practice', label: 'Practice' },
@@ -153,6 +169,16 @@ export default function App() {
               {item.label}
             </button>
           ))}
+          {import.meta.env.DEV && (
+            <button
+              type="button"
+              className={view.name === 'harness' ? 'nav-link is-active' : 'nav-link'}
+              aria-current={view.name === 'harness' ? 'page' : undefined}
+              onClick={() => setView({ name: 'harness' })}
+            >
+              Engine harness
+            </button>
+          )}
         </nav>
 
         <div className="header-tools">
@@ -541,6 +567,12 @@ export default function App() {
             onOpenTask={(t) => openTask(t)}
             onHome={() => setView({ name: 'home' })}
           />
+        )}
+
+        {view.name === 'harness' && import.meta.env.DEV && HarnessLazy && (
+          <Suspense fallback={<p className="muted">Loading validation harness…</p>}>
+            <HarnessLazy />
+          </Suspense>
         )}
       </main>
 

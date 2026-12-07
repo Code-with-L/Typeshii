@@ -611,6 +611,49 @@ describe('alignment (TS-ENGINE-001 §15.1)', () => {
   });
 });
 
+describe('configurable active-gap cap (TS-BUILD-001 Slice E)', () => {
+  it('default cap is the 5,000 ms policy and is recorded on the result', () => {
+    const s = makeSession({ targetText: 'ab' });
+    typeSteps(s, [
+      { timeMs: 0, buffer: 'a' },
+      { timeMs: 8000, buffer: 'ab' },
+    ]);
+    const r = s.finish(8000);
+    expect(r.activeGapCapMs).toBe(5000);
+    expect(r.activeDurationMs).toBe(5000);
+    expect(r.idleExcludedDurationMs).toBe(3000);
+  });
+
+  it('custom cap applies to timing and is recorded (validation override)', () => {
+    const s = makeSession({ targetText: 'ab', activeGapCapMs: 1000 });
+    typeSteps(s, [
+      { timeMs: 0, buffer: 'a' },
+      { timeMs: 4000, buffer: 'ab' },
+    ]);
+    const r = s.finish(4000);
+    expect(r.activeGapCapMs).toBe(1000);
+    expect(r.activeDurationMs).toBe(1000);
+    expect(r.idleExcludedDurationMs).toBe(3000);
+  });
+
+  it('invalid cap rejected at construction', () => {
+    expect(() => makeSession({ activeGapCapMs: -1 })).toThrow(RangeError);
+    expect(() => makeSession({ activeGapCapMs: Number.NaN })).toThrow(RangeError);
+  });
+
+  it('checkpoint carries the cap and restore rejects a mismatched cap', () => {
+    const s = makeSession({ targetText: 'ab', activeGapCapMs: 1000 });
+    typeSteps(s, [{ timeMs: 0, buffer: 'a' }]);
+    const snap = s.snapshotState();
+    expect(snap.activeGapCapMs).toBe(1000);
+    const restored = makeSession({ targetText: 'ab', activeGapCapMs: 1000, createdAtMs: 9000 });
+    restored.restoreState(snap, 9000);
+    expect(restored.getBufferText()).toBe('a');
+    const mismatched = makeSession({ targetText: 'ab', activeGapCapMs: 5000, createdAtMs: 9000 });
+    expect(() => mismatched.restoreState(snap, 9000)).toThrow(/does not match/);
+  });
+});
+
 describe('diffGraphemes', () => {
   it('pure insertion at end', () => {
     const d = diffGraphemes(['c', 'a'], ['c', 'a', 't']);

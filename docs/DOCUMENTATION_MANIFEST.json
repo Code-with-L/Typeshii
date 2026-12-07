@@ -1,31 +1,28 @@
 {
   "project": "TypeShii",
-  "documentation_version": "0.6.0",
-  "date": "2026-12-05",
-  "status": "discovery baseline draft; not formally approved",
-  "document_count": 35,
+  "documentation_version": "0.9.0",
+  "date": "2026-12-07",
+  "status": "implementation handoff draft; first validation prototype defined; full build readiness not passed",
+  "document_count": 55,
   "implementation_started": false,
   "critical_open_items": [
-    "Run browser and operating-system input validation matrix",
-    "Choose pinned Unicode segmentation baseline and run official conformance tests",
-    "Prototype textarea adapter and IME/paste deduplication",
-    "Calibrate mastery thresholds, module progression rules and minimum evidence samples in pilot",
-    "Define v1 supported languages, scripts and keyboard layouts",
-    "Validate diagnostic length, placement and experienced-typist bypass with users",
-    "Prototype deterministic edit alignment and first-attempt attribution",
-    "Set input latency budgets through prototype benchmarks",
-    "Finalise event retention and privacy schedule",
-    "Complete physical database schema and API contracts",
-    "Validate auth provider, hosting provider and operating cost model",
-    "Create and review representative v1 lesson and passage content with verified provenance and licences",
-    "Calibrate task difficulty metadata and transfer/retention comparability",
-    "Validate curriculum usability with beginner and experienced typists",
-    "Pilot the twelve Foundations lesson blueprints and revise learner-facing copy",
-    "Confirm editorial ownership, approval workflow and content administration approach"
+    "Implement TS-BUILD-001 prototype and record real evidence",
+    "Select and verify a pinned Unicode grapheme segmentation implementation with official conformance tests",
+    "Execute required browser/OS/IME input validation",
+    "Resolve deterministic edit alignment and first-attempt attribution or document a bounded fallback",
+    "Measure input latency and long-session performance",
+    "Select initial supported languages, scripts and layouts",
+    "Select authentication and hosting providers after proof of concept",
+    "Complete database migration and API contract proof of concept",
+    "Complete privacy/legal review, age policy and retention schedule",
+    "Create and rights-review initial learning content",
+    "Pilot diagnostic, curriculum, recommendation and analytics usability",
+    "Complete accessibility testing with assistive technologies"
   ],
   "recent_additions": [
-    "TS-CONTENT-001: content architecture and editorial system",
-    "Initial V1 content inventory and launch sequencing",
-    "Twelve Foundations lesson blueprints"
+    "OpenCode execution brief",
+    "TS-BUILD-001 first build milestone",
+    "Typing engine validation test matrix",
+    "Definition of Done"
   ]
 }

@@ -81,3 +81,35 @@ This release is a discovery handoff, not an approved production specification.
 
 ### Status
 - Specification and inventory only. Lesson copy, passage library, pilot calibration and legal/licensing review are not complete. No implementation started.
+
+
+## 0.7.0 — 2026-12-07
+
+- Added TS-ASSESS-001 assessment framework, diagnostic programme, catalogue and reporting/calibration policy.
+- Added TS-ADAPT-001 rules-based adaptive practice specification.
+- Added TS-ANALYTICS-001 progress analytics specification.
+- Added TS-ACCESS-001 accessibility and input modality specification.
+- Added TS-LOCAL-001 privacy, offline behaviour and data lifecycle specification.
+- Added prototype/validation plan, build-readiness gate and proposed V1 implementation plan.
+- Extended decision register with assessment, adaptation, analytics, accessibility and privacy decisions.
+- No implementation or validation results are claimed.
+
+
+## 0.8.0 — 2026-12-07
+
+- Added explicit modular-monolith module boundaries and dependency rules.
+- Added proposed PostgreSQL schema V1 with ownership, immutable versioning and idempotency constraints.
+- Added REST API V1 resource catalogue and session submission behaviour.
+- Added initial threat model and security test requirements.
+- Added core user journeys and active open-decisions register.
+- Extended decision register for module boundaries, data integrity, privacy and idempotency.
+- These refinements remain proposals pending prototypes, provider selection and review.
+
+
+## 0.9.0 — 2026-12-07
+
+- Added OpenCode execution brief with bounded first-milestone authority and reporting rules.
+- Added TS-BUILD-001 typing-engine validation harness scope, slices, acceptance criteria and non-goals.
+- Added executable validation test matrix for editing, Unicode, timing, browser/device, privacy and performance.
+- Added project-wide definition of done.
+- First engineering task is now clearly bounded; production readiness remains conditional on evidence.

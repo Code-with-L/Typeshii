@@ -77,3 +77,20 @@ Do not silently overwrite a confirmed decision. Record the change and update dep
 | TS-D-046 | Launch with a compact, quality-reviewed content library and expand after pilot | Proposed in TS-CONTENT-001 | Prioritises learning quality and validates the content model before scaling |
 | TS-D-047 | Use human editorial/pedagogical review alongside automated content validation | Proposed in TS-CONTENT-001 | Automated checks cannot establish naturalness, pedagogy or legal rights |
 | TS-D-048 | Manage assessment passage familiarity and preserve immutable content versions | Proposed in TS-CONTENT-001 | Prevents memorised content and silent version changes from distorting evidence |
+
+
+| TS-D-049 | Keep assessment purposes distinct and use one canonical scoring engine | Proposed in TS-ASSESS-001 | Prevents inconsistent or misleading measurement |
+| TS-D-050 | Entry diagnostic is optional | Proposed in TS-ASSESS-001 | Avoids making an assessment a barrier to learning |
+| TS-D-051 | Experienced learner bypass is objective-specific and evidence-based | Proposed in TS-ASSESS-001 | Respects existing capability without assuming global mastery |
+| TS-D-052 | Do not publish population percentiles without a validated reference sample | Proposed in TS-ASSESS-001 | Avoids unsupported comparative claims |
+| TS-D-053 | V1 recommendations are deterministic, explainable and versioned | Proposed in TS-ADAPT-001 | Enables auditability and validation before ML |
+| TS-D-054 | Analytics never create an opaque composite typing score | Proposed in TS-ANALYTICS-001 | Preserves meaningful capability dimensions |
+| TS-D-055 | Alternative input modalities remain supported for general learning, with task-specific interpretation | Proposed in TS-ACCESS-001 | Avoids excluding assistive technology users or mislabelling physical keyboard performance |
+| TS-D-056 | Raw learner-entered text is not retained by default | Proposed in TS-LOCAL-001 | Minimises privacy risk and data exposure |
+| TS-D-057 | Full offline curriculum is deferred; local session recovery and resilient submission are required | Proposed in TS-LOCAL-001 | Delivers resilience without premature offline-content complexity |
+
+| TS-D-058 | Use explicit modular-monolith module ownership and dependency direction | Proposed in architecture refinement | Limits coupling and prevents UI/data-layer leakage |
+| TS-D-059 | Preserve immutable session results and versioned content/measurement references | Proposed in schema/API refinement | Protects historical interpretation and retry safety |
+| TS-D-060 | Scope all private learner records to authenticated user identity server-side | Proposed in security refinement | Prevents insecure direct object references and cross-user access |
+| TS-D-061 | Do not store raw typing transcripts or event streams by default | Proposed in privacy refinement | Minimises sensitive data collection and exposure |
+| TS-D-062 | Use idempotent session submission with request fingerprint conflict detection | Proposed in API refinement | Makes retries safe and prevents duplicate results |

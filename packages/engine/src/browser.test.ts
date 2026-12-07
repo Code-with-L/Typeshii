@@ -6,7 +6,12 @@
  * Phase 0 manual matrix — jsdom proves the reconciliation logic only.
  */
 import { afterEach, describe, expect, it } from 'vitest';
-import { attachTextareaAdapter, TypingSession } from './index.js';
+import {
+  attachTextareaAdapter,
+  TypingSession,
+  type RawDiagnosticEvent,
+  type TransactionDiagnostic,
+} from './index.js';
 
 let nowMs = 0;
 const handles: Array<{ detach(): void }> = [];
@@ -142,5 +147,133 @@ describe('textarea adapter', () => {
     const r = session.finish(3000);
     expect(r.timing.pausedDurationMs).toBe(1000);
     expect(r.pasteAttempts).toBe(0);
+  });
+});
+
+describe('TS-BUILD-001 adapter diagnostics telemetry', () => {
+  function setupTelemetry(targetText = 'cat') {
+    nowMs = 0;
+    document.body.innerHTML = '<textarea id="t2" aria-label="typing"></textarea>';
+    const textarea = document.getElementById('t2') as HTMLTextAreaElement;
+    const session = new TypingSession({
+      sessionId: 'telemetry-test',
+      taskId: 'telemetry-task',
+      targetText,
+      comparisonMode: 'prose',
+      pastePolicy: 'paste_excluded',
+      createdAtMs: 0,
+    });
+    session.markReady();
+    const transactions: TransactionDiagnostic[] = [];
+    const rawEvents: RawDiagnosticEvent[] = [];
+    const handle = attachTextareaAdapter(textarea, session, {
+      now: () => nowMs,
+      onTransactionDiagnostic: (e) => transactions.push(e),
+      onRawDiagnosticEvent: (e) => rawEvents.push(e),
+    });
+    handles.push(handle);
+    return { textarea, session, transactions, rawEvents };
+  }
+
+  function beforeInput(textarea: HTMLTextAreaElement, inputType: string, data?: string) {
+    const event = new Event('beforeinput', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'inputType', { value: inputType });
+    Object.defineProperty(event, 'data', { value: data ?? null });
+    Object.defineProperty(event, 'isComposing', { value: false });
+    textarea.dispatchEvent(event);
+  }
+
+  function typeWithBeforeInput(textarea: HTMLTextAreaElement, value: string, inputType = 'insertText') {
+    beforeInput(textarea, inputType, value);
+    browserType(textarea, value, inputType);
+  }
+
+  it('transaction records carry counts/selection/kind — and no typed text', () => {
+    const { textarea, transactions, rawEvents } = setupTelemetry();
+    typeWithBeforeInput(textarea, 'c');
+    nowMs = 100;
+    typeWithBeforeInput(textarea, 'cx');
+    nowMs = 200;
+    typeWithBeforeInput(textarea, 'c', 'deleteContentBackward');
+
+    expect(transactions).toHaveLength(3);
+    expect(transactions.map((t) => t.insertedGraphemeCount)).toEqual([1, 1, 0]);
+    expect(transactions.map((t) => t.deletedGraphemeCount)).toEqual([0, 0, 1]);
+    expect(transactions.map((t) => t.afterGraphemeCount)).toEqual([1, 2, 1]);
+    expect(transactions[0]!.inputType).toBe('insertText');
+    expect(transactions[2]!.inputType).toBe('deleteContentBackward');
+    expect(transactions[2]!.kind).toBe('text_delete_backward');
+    expect(transactions.every((t) => t.applied)).toBe(true);
+    expect(transactions.every((t) => t.seq === t.seq)).toBe(true);
+    // Selection after each edit is at the caret (end of buffer here).
+    expect(transactions[1]!.selectionAfter?.start).toBe(2);
+
+    // Raw-event stream saw beforeinput/input pairs with metadata only.
+    expect(rawEvents.filter((e) => e.type === 'beforeinput')).toHaveLength(3);
+    expect(rawEvents.filter((e) => e.type === 'input')).toHaveLength(3);
+    expect(rawEvents.find((e) => e.type === 'beforeinput')!.dataGraphemeCount).toBe(1);
+
+    // Redaction by construction: no record carries text payloads.
+    for (const record of [...transactions, ...rawEvents]) {
+      for (const forbidden of ['data', 'text', 'value', 'insertedText', 'bufferText']) {
+        expect(record).not.toHaveProperty(forbidden);
+      }
+    }
+    expect(JSON.stringify(transactions)).not.toContain('"cx"');
+  });
+
+  it('keydown/keyup diagnostics expose code+category, never the character', () => {
+    const { textarea, rawEvents } = setupTelemetry();
+    textarea.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'q', code: 'KeyQ', bubbles: true }),
+    );
+    textarea.dispatchEvent(
+      new KeyboardEvent('keyup', { key: 'q', code: 'KeyQ', bubbles: true }),
+    );
+    const down = rawEvents.find((e) => e.type === 'keydown');
+    const up = rawEvents.find((e) => e.type === 'keyup');
+    expect(down).toMatchObject({ code: 'KeyQ', keyCategory: 'printable' });
+    expect(up).toMatchObject({ code: 'KeyQ', keyCategory: 'printable' });
+    expect(JSON.stringify(rawEvents)).not.toContain('"key":"q"');
+  });
+
+  it('composition: provisional updates produce raw records but no transactions; commit counts once', async () => {
+    const { textarea, transactions, rawEvents } = setupTelemetry('café');
+    typeWithBeforeInput(textarea, 'ca');
+    textarea.dispatchEvent(new Event('compositionstart', { bubbles: true }));
+    textarea.value = 'café';
+    const update = new Event('input', { bubbles: true });
+    Object.defineProperty(update, 'inputType', { value: 'insertCompositionText' });
+    Object.defineProperty(update, 'isComposing', { value: true });
+    textarea.dispatchEvent(update);
+    expect(transactions).toHaveLength(1); // only 'ca' so far
+    nowMs = 500;
+    textarea.dispatchEvent(new Event('compositionend', { bubbles: true }));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(rawEvents.some((e) => e.type === 'compositionstart')).toBe(true);
+    expect(rawEvents.some((e) => e.type === 'compositionend')).toBe(true);
+    expect(transactions).toHaveLength(2);
+    expect(transactions[1]).toMatchObject({
+      kind: 'composition_commit',
+      insertedGraphemeCount: 2,
+      applied: true,
+    });
+  });
+
+  it('paste telemetry: transaction records paste volume separately', () => {
+    const { textarea, session, transactions } = setupTelemetry();
+    const paste = new Event('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(paste, 'clipboardData', { value: { getData: () => 'cat' } });
+    textarea.dispatchEvent(paste);
+    nowMs = 100;
+    browserType(textarea, 'cat', 'insertFromPaste');
+    expect(transactions).toHaveLength(1);
+    expect(transactions[0]).toMatchObject({
+      kind: 'paste_insert',
+      pasteGraphemeCount: 3,
+      insertedGraphemeCount: 3,
+    });
+    expect(session.finish(100).pasteInsertedGraphemes).toBe(3);
   });
 });

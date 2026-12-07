@@ -139,6 +139,10 @@ export class TypingSession {
       // Throws with a clear message; locale-aware needs per-language validation.
       prepareForComparison(config.targetText, 'locale-aware');
     }
+    const activeGapCapMs = config.activeGapCapMs ?? ACTIVE_GAP_CAP_MS;
+    if (!Number.isFinite(activeGapCapMs) || activeGapCapMs < 0) {
+      throw new RangeError(`activeGapCapMs must be a finite number >= 0, got ${activeGapCapMs}`);
+    }
     this.segmenter = segmenter;
     this.config = {
       ...config,
@@ -148,6 +152,7 @@ export class TypingSession {
       measurementPolicyVersion:
         config.measurementPolicyVersion ?? MEASUREMENT_POLICY_VERSION,
       minRhythmSamples: config.minRhythmSamples ?? 10,
+      activeGapCapMs,
       createdAtMs: config.createdAtMs ?? 0,
     };
     this.createdAtMs = this.config.createdAtMs ?? 0;
@@ -256,7 +261,7 @@ export class TypingSession {
         this.lastAnchorMs = txn.timeMs;
       } else if (this.lastAnchorMs !== null) {
         const gap = Math.max(0, txn.timeMs - this.lastAnchorMs);
-        const counted = Math.min(gap, ACTIVE_GAP_CAP_MS);
+        const counted = Math.min(gap, this.config.activeGapCapMs!);
         this.activeMs += counted;
         this.idleExcludedMs += gap - counted;
         this.lastAnchorMs = txn.timeMs;
@@ -270,7 +275,7 @@ export class TypingSession {
       if (keyboardInserted > 0) {
         if (this.lastInsertionMs !== null) {
           const gap = txn.timeMs - this.lastInsertionMs;
-          if (gap > 0 && gap <= ACTIVE_GAP_CAP_MS) {
+          if (gap > 0 && gap <= this.config.activeGapCapMs!) {
             this.rhythmIntervals.push(gap);
           }
         }
@@ -529,6 +534,7 @@ export class TypingSession {
       activeDurationMs: this.activeMs,
       pausedDurationMs: this.pausedMs,
       idleExcludedDurationMs: this.idleExcludedMs,
+      activeGapCapMs: this.config.activeGapCapMs!,
       targetGraphemes: this.targetGraphemes.length,
       insertedGraphemes: this.insertedKeyboard,
       totalCommittedInsertedGraphemes: this.insertedKeyboard + this.pasteInserted,
@@ -576,6 +582,7 @@ export class TypingSession {
       pastePolicy: this.config.pastePolicy,
       editingMode: this.config.editingMode,
       measurementPolicyVersion: this.config.measurementPolicyVersion!,
+      activeGapCapMs: this.config.activeGapCapMs!,
       createdAtMs: this.createdAtMs,
       readyAtMs: this.readyAtMs,
       state: this.state as TypingSessionSnapshot['state'],
@@ -623,7 +630,10 @@ export class TypingSession {
       snapshot.comparisonMode !== this.config.comparisonMode ||
       snapshot.pastePolicy !== this.config.pastePolicy ||
       snapshot.editingMode !== this.config.editingMode ||
-      snapshot.measurementPolicyVersion !== this.config.measurementPolicyVersion
+      snapshot.measurementPolicyVersion !== this.config.measurementPolicyVersion ||
+      // Pre-TS-BUILD-001 checkpoints have no cap recorded (= spec default).
+      (snapshot.activeGapCapMs !== undefined &&
+        snapshot.activeGapCapMs !== this.config.activeGapCapMs)
     ) {
       throw new Error('checkpoint does not match this session\u2019s task/configuration');
     }
