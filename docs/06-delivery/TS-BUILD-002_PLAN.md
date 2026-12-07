@@ -65,3 +65,13 @@ the assignment-text swap here so evidence stays traceable. IN-007 = Undo/redo.
 No formula/timing-semantics changes (except proven-defect fixes with
 regression tests), no package renames, no backend/auth, no product redesign,
 no silent skips: every skipped/failed platform cell gets an exact reason.
+
+## Completion status — DONE (2026-12-07)
+
+Implementation commit `7f7957b2199cb65ac3f877c5cd7fa06cb52b3350`; CI run
+47797153984 **success** (33/33 browser tests across Chromium/Firefox/WebKit,
+79 unit, PF-001 benchmark artifact). Local Windows/ARM64 run also green
+(79 unit, 33 browser across the three engines, benchmark recorded).
+Real clipboard proven on all three engines (no skips taken). Full details,
+per-browser totals, PF-001 distributions and remaining NOT RUN rows:
+`TS-BUILD-002_EVIDENCE.md`.
